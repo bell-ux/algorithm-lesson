@@ -117,6 +117,7 @@
   }
   button { cursor: pointer; padding: 6px 12px; }
 
+  /* モーダル */
   #modal {
     display: none;
     position: fixed;
@@ -216,6 +217,7 @@ const problemData = {
     desc: "370円のおつりを、10円・50円・100円・500円硬貨を使って、できるだけ少ない枚数で返す手順を考えよう。",
     startText: "開始（残金 ＝ 370円）",
     endText: "硬貨を払い出して終了",
+    hasModelFlow: true,
     cards: [
       { text: "残金を計算する", repeatable: true },
       { text: "10円を出す（枚数 ＝ 残金 ÷ 10の商）", repeatable: false },
@@ -233,13 +235,14 @@ const problemData = {
       "10円を出す（枚数 ＝ 残金 ÷ 10の商）",
       "残金を計算する"
     ],
-    explanation: "【解説】日本の硬貨では、大きい額面（500円→100円→50円→10円）から順に計算していく方法を使うことで、硬貨の枚数を最小（6枚：100円×3、50円×1、10円×2）にできます。"
+    explanation: "【解説】日本の硬貨では、大きい額面（500円→100円→50円→10円）から順に計算していくことで、硬貨の枚数を最小（6枚：100円×3、50円×1、10円×2）にできます。"
   },
   2: {
     title: "問題2：切手の組合せ",
     desc: "48円分を、1円・2円・5円・16円・40円の切手を使って、できるだけ少ない枚数で用意する手順を考えよう。",
     startText: "開始（残金 ＝ 48円）",
     endText: "切手を貼って終了",
+    hasModelFlow: false, // 1本道の正解フローはないため表示しない
     cards: [
       { text: "残金を計算する", repeatable: true },
       { text: "1円切手を貼る（枚数 ＝ 残金 ÷ 1の商）", repeatable: false },
@@ -248,19 +251,20 @@ const problemData = {
       { text: "16円切手を貼る（枚数 ＝ 残金 ÷ 16の商）", repeatable: false },
       { text: "40円切手を貼る（枚数 ＝ 残金 ÷ 40の商）", repeatable: false }
     ],
-    modelAnswer: [
-      "40円切手を貼る（枚数 ＝ 残金 ÷ 40の商）",
-      "残金を計算する",
-      "16円切手を貼る（枚数 ＝ 残金 ÷ 16の商）",
-      "残金を計算する",
-      "5円切手を貼る（枚数 ＝ 残金 ÷ 5の商）",
-      "残金を計算する",
-      "2円切手を貼る（枚数 ＝ 残金 ÷ 2の商）",
-      "残金を計算する",
-      "1円切手を貼る（枚数 ＝ 残金 ÷ 1の商）",
-      "残金を計算する"
-    ],
-    explanation: "【解説】問題1と同じように大きい順（40円→16円…）に貼ると、40円×1、5円×1、2円×1、1円×1の【計4枚】になります。<br>しかし、16円切手を3枚使えば【計3枚】で済みます。条件（額面）が変わると、同じアルゴリズムが最適にならない例です。"
+    explanation:
+      "<div style='background:#fff3cd; border:1px solid #ffeeba; padding:12px; margin-bottom:12px; font-weight:bold; font-size:15px; color:#856404; text-align:center;'>" +
+      "⚠️ この問題に「正解のフローチャート」はありません" +
+      "</div>" +
+      "<p style='margin:0 0 10px 0;'><strong>【なぜ答えがないの？】</strong><br>" +
+      "問題1と同じように「大きい切手から順に貼る」手順を実行すると、40円×1、5円×1、2円×1、1円×1 の<strong>【合計4枚】</strong>になります。<br>" +
+      "しかし、人間が考えると 16円切手×3枚 で<strong>【合計3枚】</strong>のほうが少なく済みます。</p>" +
+      "<p style='margin:0 0 10px 0;'><strong>【フローチャートの限界】</strong><br>" +
+      "実は、今回のような<strong>『上から一本道で順に計算していくフローチャート』では、この切手問題を常に最小枚数にする手順を表すことができません。</strong><br>" +
+      "※すべての組合せを試して比較するような、条件分岐や繰り返しを駆使したもっと複雑で高度なフローチャートが必要になります。</p>" +
+      "<div style='background:#e8f4fd; border-left:4px solid #3b82f6; padding:10px; margin-top:12px;'>" +
+      "💡 <strong>チャレンジ問題：</strong><br>" +
+      "どういう条件分岐やループを組み合わせればコンピュータに『16円×3枚』を選ばせることができるか、考えられる人はぜひ考えてノートに書いてみてね！" +
+      "</div>"
   }
 };
 
@@ -370,7 +374,6 @@ function backToHome() {
   checkPermissions();
 }
 
-// GASへ回答を送信
 function sendAnswer() {
   if (myFlow.length === 0) {
     alert("カードを1つ以上配置してください。");
@@ -405,7 +408,6 @@ function sendAnswer() {
   });
 }
 
-// 模範解答の公開状況チェック（ローカル設定連動）
 function checkPermissions() {
   const perm = JSON.parse(localStorage.getItem("permissions") || "{}");
   document.getElementById("res-wrap-1").style.display = perm[1] ? "block" : "none";
@@ -416,12 +418,18 @@ function showModelAnswer(p) {
   const prob = problemData[p];
   document.getElementById("modal-title").textContent = `問題${p} 模範解答・解説`;
   
-  let html = `<div class="model-flow"><div class="flow-node fixed">${prob.startText}</div>`;
-  for (let i = 0; i < prob.modelAnswer.length; i++) {
-    html += `<div class="arrow">↓</div><div class="flow-node">${prob.modelAnswer[i]}</div>`;
+  let html = "";
+  if (prob.hasModelFlow) {
+    html += `<div class="model-flow"><div class="flow-node fixed">${prob.startText}</div>`;
+    for (let i = 0; i < prob.modelAnswer.length; i++) {
+      html += `<div class="arrow">↓</div><div class="flow-node">${prob.modelAnswer[i]}</div>`;
+    }
+    html += `<div class="arrow">↓</div><div class="flow-node fixed">${prob.endText}</div></div>`;
+    html += `<div style="background:#f5f9ff; border:1px solid #cce0ff; padding:12px; margin-top:15px; font-size:13px; line-height:1.6;">${prob.explanation}</div>`;
+  } else {
+    // 問題2：答えはない旨を分かりやすくレイアウト表示
+    html += `<div style="padding:10px 0; font-size:13px; line-height:1.6;">${prob.explanation}</div>`;
   }
-  html += `<div class="arrow">↓</div><div class="flow-node fixed">${prob.endText}</div></div>`;
-  html += `<div style="background:#f5f9ff; border:1px solid #cce0ff; padding:12px; margin-top:15px; font-size:13px; line-height:1.6;">${prob.explanation}</div>`;
 
   document.getElementById("modal-content").innerHTML = html;
   document.getElementById("modal").style.display = "flex";

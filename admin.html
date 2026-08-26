@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>回答集約（管理画面）</title>
+<style>
+  body {
+    font-family: sans-serif;
+    max-width: 850px;
+    margin: 20px auto;
+    padding: 0 15px;
+    color: #333;
+    line-height: 1.5;
+  }
+  h1 {
+    font-size: 20px;
+    border-bottom: 2px solid #333;
+    padding-bottom: 6px;
+  }
+  .perm-group {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 15px;
+    padding: 8px 12px;
+    background: #eef2f7;
+    border: 1px solid #ccd5e0;
+    align-items: center;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  button {
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    background: #fff;
+    border: 1px solid #888;
+  }
+  button.active {
+    background: #333;
+    color: #fff;
+  }
+  .btn-perm.on {
+    background: #d1e7dd;
+    border-color: #badbcc;
+    color: #0f5132;
+    font-weight: bold;
+  }
+  
+  .summary {
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    padding: 10px;
+    margin-bottom: 20px;
+  }
+
+  .pattern-card {
+    border: 1px solid #ccc;
+    padding: 15px;
+    margin-bottom: 20px;
+    background: #fff;
+  }
+  .pattern-top {
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 5px;
+  }
+  
+  .flowchart {
+    max-width: 440px;
+    margin: 10px auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .node {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid #444;
+    text-align: center;
+    font-size: 13px;
+    box-sizing: border-box;
+  }
+  .node.fixed {
+    background: #e0e0e0;
+    font-weight: bold;
+    border-radius: 12px;
+  }
+  .arrow { color: #888; font-size: 13px; }
+
+  .bar-bg {
+    background: #eee;
+    height: 12px;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .bar-val {
+    background: #555;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<h1>回答集計画面（教員用）</h1>
+
+<!-- 模範解答公開設定 -->
+<div class="perm-group">
+  <span style="font-size:13px; font-weight:bold;">生徒側への模範解答公開：</span>
+  <button id="perm1-btn" class="btn-perm" onclick="togglePermission(1)">問題1：非公開</button>
+  <button id="perm2-btn" class="btn-perm" onclick="togglePermission(2)">問題2：非公開</button>
+</div>
+
+<div class="controls">
+  <button id="tab1" onclick="changeProblem(1)">問題1の集計</button>
+  <button id="tab2" onclick="changeProblem(2)">問題2の集計</button>
+  <button id="load-btn" onclick="fetchData()">データ取得・更新</button>
+</div>
+
+<div id="summary-area" class="summary">データを読み込み中...</div>
+<div id="pattern-list"></div>
+
+<script>
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwECihyEbGrPiaUMlCCCHFSu3nA5GMiKP3RDYNhJswjOX2W4M3Y8pBBsEMBolLs2LM/exec";
+
+let currentProblem = 1;
+let allSubmissions = [];
+
+function changeProblem(p) {
+  currentProblem = p;
+  render();
+}
+
+function togglePermission(p) {
+  const perm = JSON.parse(localStorage.getItem("permissions") || "{}");
+  perm[p] = !perm[p];
+  localStorage.setItem("permissions", JSON.stringify(perm));
+  render();
+}
+
+// GASから最新の回答一覧を取得
+function fetchData() {
+  const btn = document.getElementById("load-btn");
+  btn.textContent = "取得中...";
+
+  fetch(GAS_API_URL)
+    .then(res => res.json())
+    .then(data => {
+      allSubmissions = data;
+      btn.textContent = "データ取得・更新";
+      render();
+    })
+    .catch(err => {
+      alert("データの取得に失敗しました。");
+      btn.textContent = "データ取得・更新";
+    });
+}
+
+function render() {
+  document.getElementById("tab1").className = currentProblem === 1 ? "active" : "";
+  document.getElementById("tab2").className = currentProblem === 2 ? "active" : "";
+
+  const perm = JSON.parse(localStorage.getItem("permissions") || "{}");
+  const pBtn1 = document.getElementById("perm1-btn");
+  const pBtn2 = document.getElementById("perm2-btn");
+
+  pBtn1.textContent = `問題1：${perm[1] ? "公開中 (ON)" : "非公開 (OFF)"}`;
+  pBtn1.className = `btn-perm ${perm[1] ? "on" : ""}`;
+
+  pBtn2.textContent = `問題2：${perm[2] ? "公開中 (ON)" : "非公開 (OFF)"}`;
+  pBtn2.className = `btn-perm ${perm[2] ? "on" : ""}`;
+
+  // 現在の問題の回答を抽出
+  const filtered = [];
+  for (let i = 0; i < allSubmissions.length; i++) {
+    if (allSubmissions[i].problem === currentProblem) {
+      filtered.push(allSubmissions[i]);
+    }
+  }
+
+  const total = filtered.length;
+
+  const counts = {};
+  for (let i = 0; i < filtered.length; i++) {
+    const key = (filtered[i].answer || []).join("|||");
+    counts[key] = (counts[key] || 0) + 1;
+  }
+
+  const sorted = [];
+  for (let key in counts) {
+    sorted.push({ steps: key ? key.split("|||") : [], count: counts[key] });
+  }
+  sorted.sort((a, b) => b.count - a.count);
+
+  document.getElementById("summary-area").innerHTML = 
+    `<strong>問題${currentProblem}</strong> の回答人数：<strong>${total}人</strong> （回答パターン数：${sorted.length}種類）`;
+
+  const listArea = document.getElementById("pattern-list");
+  listArea.innerHTML = "";
+
+  if (total === 0) {
+    listArea.innerHTML = "<p style='text-align:center; color:#888;'>まだ回答が提出されていません。</p>";
+    return;
+  }
+
+  const startText = currentProblem === 1 ? "開始（残金 ＝ 370円）" : "開始（残金 ＝ 48円）";
+  const endText = currentProblem === 1 ? "硬貨を払い出して終了" : "切手を貼って終了";
+
+  for (let i = 0; i < sorted.length; i++) {
+    const item = sorted[i];
+    const pct = ((item.count / total) * 100).toFixed(1);
+
+    const card = document.createElement("div");
+    card.className = "pattern-card";
+
+    let cardHtml = `
+      <div class="pattern-top">
+        <span>パターン ${i + 1}</span>
+        <span>${item.count}人 (${pct}%)</span>
+      </div>
+      <div class="flowchart">
+        <div class="node fixed">${startText}</div>
+    `;
+
+    for (let j = 0; j < item.steps.length; j++) {
+      cardHtml += `
+        <div class="arrow">↓</div>
+        <div class="node">${escapeHtml(item.steps[j])}</div>
+      `;
+    }
+
+    cardHtml += `
+        <div class="arrow">↓</div>
+        <div class="node fixed">${endText}</div>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-val" style="width:${pct}%;"></div>
+      </div>
+    `;
+
+    card.innerHTML = cardHtml;
+    listArea.appendChild(card);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// 起動時にデータ取得
+fetchData();
+</script>
+</body>
+</html>
